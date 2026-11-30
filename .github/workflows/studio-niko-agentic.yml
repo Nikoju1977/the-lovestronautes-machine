@@ -21,7 +21,7 @@ permissions:
   contents: read
 jobs:
   chain:
-    uses: Nikoju1977/AutoCoder-Studio-Niko/.github/workflows/studio-niko-chain.yml@d25f1cc6a5a53ceb82d66bda7eb6deeb7354d70c
+    uses: Nikoju1977/AutoCoder-Studio-Niko/.github/workflows/studio-niko-chain.yml@3588d277d4728e213971abc188881f30e07caecf
     with:
       source: ${{ inputs.source || '' }}
       test: ${{ inputs.test || '' }}
