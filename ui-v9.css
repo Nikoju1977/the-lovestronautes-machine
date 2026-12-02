@@ -90,3 +90,8 @@
   .studio-advanced .ext-grid{grid-column:auto;grid-row:auto;grid-template-columns:repeat(2,minmax(0,1fr))}
   .studio-advanced summary{padding:5px 8px}
 }
+
+/* Studio Niko Cinematic System v2 — local CSS, no added dependency */
+:root{--sn-bg:#07131c;--sn-panel:#10232e;--sn-line:#345261;--sn-text:#f2f7f7;--sn-muted:#adbec7;--sn-accent:#80e4d9;--sn-gold:#e9bf7b;--sn-radius:16px}
+:root{--bg:var(--sn-bg);--ca:var(--sn-panel);--ic:var(--sn-text)}.hud{background:var(--sn-bg);border-bottom-color:var(--sn-line)}.studio-quick-title strong{color:var(--sn-gold)}.studio-advanced{background:var(--sn-panel);border-color:var(--sn-line)}.studio-advanced summary{color:var(--sn-muted)}.studio-quick-actions button{border-radius:10px}.nt:focus-visible,.studio-quick-actions button:focus-visible{outline-color:var(--sn-gold)}.studio-audio-guide{color:var(--sn-muted)}
+@media(prefers-reduced-motion:reduce){button:focus-visible{transition:none}}
