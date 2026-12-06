@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Thelovestronautes — Native Psy Studio</title>
+<style>body{margin:auto;max-width:780px;padding:24px;background:#07131c;color:#f2f7f7;font:16px system-ui}h1{color:#e9bf7b}h2{font-size:1.15rem}section{border:1px solid #345261;background:#10232e;border-radius:16px;padding:18px;margin:16px 0}label{display:block;margin:10px 0}select,input,button{font:inherit;background:#07131c;color:#f2f7f7;border:1px solid #80e4d9;padding:10px;border-radius:8px;max-width:100%;box-sizing:border-box}button{cursor:pointer}button:disabled{opacity:.5;cursor:default}a{color:#80e4d9}audio{width:100%;margin:12px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}small{color:#adbec7}</style></head>
+<body><a href="./index.html">← Thelovestronautes Machine</a><h1>NATIVE PSY STUDIO</h1><p>Composition Phosphene · Ecoute comparative · Sonorités externes Surge XT</p>
+<section><h2>01 / Rendu natif</h2><p id="mode">Le navigateur public ne peut pas exécuter le binaire C++. Ouvre le serveur local pour rendre, ou écoute un résultat importé.</p>
+<label>Style <select id="style"><option>Full-On</option><option>Goa</option><option>Progressive</option><option>Dark Forest</option><option>Hi-Tech</option></select></label>
+<label>Seed <input type="number" id="seed" min="0" max="4294967295" value="1977"></label>
+<label>Durée <select id="seconds"><option value="30">30 s — aperçu</option><option value="60">60 s — audition</option><option value="420" selected>7 minutes</option></select></label>
+<button id="render" disabled>Générer avec Phosphene</button> <button id="command">Copier la commande locale</button>
+<p id="status" role="status">Prêt.</p><audio id="generated" controls hidden></audio><p id="exports"></p><pre id="report"></pre>
+</section>
+<section><h2>02 / Ecoute A/B</h2><p>Charge deux rendus de même passage. Écoute au même volume perçu ; aucun score ne remplace ton jugement artistique.</p>
+<label>Rendu A <input id="fileA" type="file" accept="audio/*,.wav,.mp3,.flac"></label><audio id="audioA" controls></audio>
+<label>Rendu B <input id="fileB" type="file" accept="audio/*,.wav,.mp3,.flac"></label><audio id="audioB" controls></audio>
+<small>Fichiers lus localement, jamais téléversés.</small></section>
+<section><h2>03 / Machines et banques</h2><p>Crée les multisamples avec <a href="https://surge-synth-team.org/surge-xt/" rel="noopener noreferrer">Surge XT</a>, puis importe-les dans un sampler compatible. Le moteur Surge n'est pas chargé dans cette page.</p><p><a href="https://github.com/Nikoju1977/the-lovestronautes-machine/actions/workflows/native-psy.yml">Résultats d'intégration GitHub</a> · <a href="https://github.com/reneweller-coding/Phosphene/releases">Phosphene officiel</a></p></section>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const token=document.querySelector('meta[name="native-token"]')?.content;
+const local=!!token&&['127.0.0.1','localhost'].includes(location.hostname);
+const vals=()=>({style:$('style').value,seed:Number($('seed').value),seconds:Number($('seconds').value)});
+const urls={};
+for(const slot of ['A','B']){$('file'+slot).onchange=()=>{const a=$('audio'+slot),file=$('file'+slot).files[0];if(urls[slot])URL.revokeObjectURL(urls[slot]);a.removeAttribute('src');if(file){urls[slot]=URL.createObjectURL(file);a.src=urls[slot];}else delete urls[slot];a.load();};$('audio'+slot).onplay=()=>$('audio'+(slot==='A'?'B':'A')).pause();}
+$('command').onclick=async()=>{const v=vals();if(!Number.isInteger(v.seed)||v.seed<0||v.seed>4294967295){$('status').textContent='Seed invalide.';return;}const cmd='python native-psy.py track --renderer /chemin/phos_render --style "'+v.style+'" --seconds '+v.seconds+' --seed '+v.seed+' --out psy-session';try{await navigator.clipboard.writeText(cmd);$('status').textContent='Commande copiée.';}catch{$('status').textContent=cmd;}};
+if(local){$('mode').textContent='Serveur local connecté. Les calculs restent sur cet ordinateur.';$('render').disabled=false;}
+$('render').onclick=async()=>{const v=vals();if(!Number.isInteger(v.seed)||v.seed<0||v.seed>4294967295)return;$('render').disabled=true;$('status').textContent='Rendu natif demandé…';$('generated').hidden=true;$('generated').pause();$('generated').removeAttribute('src');$('exports').replaceChildren();$('report').textContent='';
+try{const r=await fetch('/api/render',{method:'POST',headers:{'Content-Type':'application/json','X-Native-Token':token},body:JSON.stringify(v)}),d=await r.json();if(!r.ok)throw Error(d.error||'Rendu échoué');$('generated').src='/result/'+d.id+'/master.wav';$('generated').hidden=false;for(const f of ['master.wav','score.mid','session.phosset','report.json']){const a=document.createElement('a');a.href='/result/'+d.id+'/'+f;a.download=f;a.textContent=f;$('exports').append(a,document.createTextNode('  '));}$('report').textContent=JSON.stringify(d.report,null,2);$('status').textContent='Rendu contrôlé. Ecoute avant validation artistique.';}catch(e){$('status').textContent=e.message;}finally{$('render').disabled=false;}};
+</script></body></html>
