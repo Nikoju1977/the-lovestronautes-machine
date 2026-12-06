@@ -34,7 +34,8 @@ def digest(path):
 def track_command(renderer, out, style, seconds, seed, stems):
     cmd = [str(renderer), "--seconds", str(seconds), "--seed", str(seed),
            "--sr", "48000", "--quality", "desktop", "--pcm24",
-           "--set", "compose.style=" + style, "--tracks", "--sections", "--report",
+           "--set", "compose.style=" + style, "--set", "compose.style_mix=Off",
+           "--tracks", "--sections", "--report",
            "--out", str(out / "master.wav"), "--midi", str(out / "score.mid"),
            "--save-set", str(out / "session.phosset")]
     if stems:
@@ -91,6 +92,35 @@ def track(a):
                    "data_sha256": {n: digest(exe.parent/n) for n in DATA}})
     (out/"report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps(report, indent=2))
+
+
+def audition(a):
+    """Render independent candidates. Do not rank subjective quality by RMS."""
+    out = a.out.resolve()
+    exe = a.renderer.resolve()
+    candidates = []
+    for i in range(a.count):
+        seed = (a.seed + i * 2654435761) % (2**64)
+        folder = out / ("candidate-%02d" % (i+1))
+        cmd = track_command(exe, folder, a.style, a.seconds, seed, False)
+        candidates.append({"id": i+1, "seed": seed, "command": cmd})
+    if a.dry_run:
+        print(json.dumps(candidates, ensure_ascii=False, indent=2))
+        return
+    if not exe.is_file() or any(not (exe.parent/n).is_file() for n in DATA):
+        raise ValueError("Install the complete Phosphene renderer and data first")
+    out.mkdir(parents=True, exist_ok=False)
+    for c in candidates:
+        options = argparse.Namespace(renderer=exe, out=out/("candidate-%02d" % c["id"]),
+            style=a.style, seconds=a.seconds, seed=c["seed"], stems=False, dry_run=False)
+        track(options)
+        c["master"] = "candidate-%02d/master.wav" % c["id"]
+        c["report"] = "candidate-%02d/report.json" % c["id"]
+    (out/"audition.json").write_text(json.dumps({"style":a.style,
+        "duration":a.seconds,"candidates":candidates,"winner":None,
+        "note":"Listen to candidates at matched loudness before choosing. No automated artistic score."},
+        indent=2), encoding="utf-8")
+    print("Audition bank ready:", out)
 
 
 def parse_notes(text):
@@ -153,15 +183,23 @@ def main():
     t.add_argument("--seed", type=int, default=1977)
     t.add_argument("--stems", action="store_true")
     t.add_argument("--dry-run", action="store_true")
+    u = sub.add_parser("audition", help="Render 2–5 independent native candidates")
+    u.add_argument("--renderer", type=Path, required=True)
+    u.add_argument("--out", type=Path, required=True)
+    u.add_argument("--style", choices=STYLES, default="Full-On")
+    u.add_argument("--seconds", type=int, choices=range(5, 121), default=60, metavar="5..120")
+    u.add_argument("--seed", type=int, default=1977)
+    u.add_argument("--count", type=int, choices=range(2, 6), default=3)
+    u.add_argument("--dry-run", action="store_true")
     b = sub.add_parser("bank")
     b.add_argument("--patch", type=Path, required=True)
     b.add_argument("--notes", default="36,48,60,72,84")
     b.add_argument("--out", type=Path, required=True)
     a = parser.parse_args()
-    if a.mode == "track" and not 0 <= a.seed < 2**64:
+    if a.mode in ("track", "audition") and not 0 <= a.seed < 2**64:
         parser.error("Seed out of range")
     try:
-        (track if a.mode == "track" else bank)(a)
+        {"track":track, "audition":audition, "bank":bank}[a.mode](a)
     except (OSError, ValueError, ImportError, subprocess.SubprocessError) as exc:
         parser.exit(1, str(exc)+"\n")
 
