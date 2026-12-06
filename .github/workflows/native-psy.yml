@@ -1,0 +1,58 @@
+name: Native Psytrance integration
+on:
+  push:
+    branches: [feature/native-psy-engine]
+    paths: ['.github/workflows/native-psy.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: native-psy-integration
+  cancel-in-progress: true
+jobs:
+  render:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Python contract tests
+        run: python3 -m unittest discover -s tests -p test_native_psy.py
+      - name: Fetch official versioned Linux renderer
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/phosphene"
+          url=https://github.com/reneweller-coding/Phosphene/releases/download/v1.6.0/Phosphene-1.6.0-linux-x86_64.tar.gz
+          archive="$RUNNER_TEMP/phosphene.tar.gz"
+          curl --fail --location --retry 2 --max-time 180 --max-filesize 314572800 "$url" -o "$archive"
+          sha256sum "$archive"
+          tar --extract --gzip --file "$archive" --directory "$RUNNER_TEMP/phosphene" --no-same-owner --no-same-permissions
+          renderer="$(find "$RUNNER_TEMP/phosphene" -type f -name phos_render -print -quit)"
+          test -n "$renderer"
+          chmod u+x "$renderer"
+          "$renderer" --version
+          echo "PHOS_RENDERER=$renderer" >> "$GITHUB_ENV"
+      - name: Render 420 seconds with original Phosphene
+        run: |
+          python3 native-psy.py track --renderer "$PHOS_RENDERER" --style Full-On --seconds 420 --seed 1977 --out native-output
+          test -s native-output/report.json
+          cat native-output/report.json
+      - name: Compact listening copy
+        run: |
+          ffmpeg -hide_banner -loglevel error -i native-output/master.wav -c:a libmp3lame -b:a 256k native-output/listen.mp3
+          test -s native-output/listen.mp3
+      - name: Publish compact QA evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-psy-listening-420s
+          path: |
+            native-output/listen.mp3
+            native-output/report.json
+            native-output/renderer.log
+            native-output/score.mid
+            native-output/session.phosset
+          if-no-files-found: error
+          retention-days: 1
