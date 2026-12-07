@@ -20,6 +20,13 @@ jobs:
           persist-credentials: false
       - name: Python contract tests
         run: python3 -m unittest discover -s tests -p test_native_psy.py
+      - name: Install listening encoder if absent
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version | head -n 1
       - name: Fetch official versioned Linux renderer
         shell: bash
         run: |
@@ -28,7 +35,7 @@ jobs:
           url=https://github.com/reneweller-coding/Phosphene/releases/download/v1.6.0/Phosphene-1.6.0-linux-x86_64.tar.gz
           archive="$RUNNER_TEMP/phosphene.tar.gz"
           curl --fail --location --retry 2 --max-time 180 --max-filesize 314572800 "$url" -o "$archive"
-          sha256sum "$archive"
+          echo "c1a45432dafa76c23a221281cd18ebb7a5c7a8080f46e4e5b809fb08c02e7ef5  $archive" | sha256sum -c -
           tar --extract --gzip --file "$archive" --directory "$RUNNER_TEMP/phosphene" --no-same-owner --no-same-permissions
           renderer="$(find "$RUNNER_TEMP/phosphene" -type f -name phos_render -print -quit)"
           test -n "$renderer"
@@ -45,6 +52,7 @@ jobs:
           ffmpeg -hide_banner -loglevel error -i native-output/master.wav -c:a libmp3lame -b:a 256k native-output/listen.mp3
           test -s native-output/listen.mp3
       - name: Publish compact QA evidence
+        if: always() && hashFiles('native-output/report.json') != ''
         uses: actions/upload-artifact@v4
         with:
           name: native-psy-listening-420s
