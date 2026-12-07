@@ -1,0 +1,50 @@
+{
+  "source": "https://github.com/tidalcycles/sounds-tr808-fischer",
+  "revision": "85fbecf1bec32553395625ea659e2a56dfd7c0e1",
+  "license": "CC0-1.0",
+  "author": "Michael Fischer / Technopolis",
+  "files": [
+    {
+      "id": "808-kick-tight",
+      "role": "kick",
+      "file": "808-kick-tight.wav",
+      "upstream": "bd8/BD7500.WAV",
+      "gitBlobSha": "6dd895cb1ebf6bec36d0ff74c4e0228c3588b1c9"
+    },
+    {
+      "id": "808-kick-round",
+      "role": "kick",
+      "file": "808-kick-round.wav",
+      "upstream": "bd8/BD0025.WAV",
+      "gitBlobSha": "8dc3eff1916bfc4399a44b333e2f76515293ef53"
+    },
+    {
+      "id": "808-hat-closed",
+      "role": "hat",
+      "file": "808-hat-closed.wav",
+      "upstream": "ch8/CH.WAV",
+      "gitBlobSha": "ffc5951ddfc3801f947579f7994bcab2ca42edf1"
+    },
+    {
+      "id": "808-hat-open",
+      "role": "hat",
+      "file": "808-hat-open.wav",
+      "upstream": "oh8/OH25.WAV",
+      "gitBlobSha": "8d7c2fae75ca37226b1cf71a480d414a4cc1e317"
+    },
+    {
+      "id": "808-clap",
+      "role": "clap",
+      "file": "808-clap.wav",
+      "upstream": "cp8/CP.WAV",
+      "gitBlobSha": "6e2b7ea108f87133fcaa31f7ae5c9eaa40ae1f4b"
+    },
+    {
+      "id": "808-snare",
+      "role": "snare",
+      "file": "808-snare.wav",
+      "upstream": "sd8/SD2500.WAV",
+      "gitBlobSha": "eaf3a627685309d2e6266c2738ecc9bf7425b974"
+    }
+  ]
+}
