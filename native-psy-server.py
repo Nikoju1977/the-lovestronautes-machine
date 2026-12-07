@@ -72,6 +72,16 @@ def main():
                 return self.answer(403,{"error":"Invalid host"})
             if self.path in ("/","/native-psy.html"):
                 return self.answer(200,page,"text/html; charset=utf-8")
+            bank = re.fullmatch(r"/open-sounds/(808-(?:kick-tight|kick-round|hat-closed|hat-open|clap|snare)\.wav|manifest\.json|LICENSE\.txt)",self.path)
+            if bank:
+                f = HERE/"open-sounds"/bank[1]
+                if not f.is_file() or f.is_symlink():
+                    return self.answer(404,{"error":"Not found"})
+                kind = "audio/wav" if f.suffix==".wav" else "application/json" if f.suffix==".json" else "text/plain; charset=utf-8"
+                self.headers_for(200,kind,f.stat().st_size)
+                with f.open("rb") as stream:
+                    shutil.copyfileobj(stream,self.wfile,1024*1024)
+                return
             m=re.fullmatch(r"/result/([a-f0-9]{32})/([a-z.]+)",self.path)
             if not m or m[1] not in published or m[2] not in FILES:
                 return self.answer(404,{"error":"Not found"})
