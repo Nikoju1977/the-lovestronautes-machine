@@ -1,0 +1,56 @@
+name: Surge XT native sound bank
+on:
+  push:
+    branches: [feature/native-psy-engine]
+    paths: ['.github/workflows/surge-psy-bank.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: surge-psy-bank
+  cancel-in-progress: true
+jobs:
+  bank:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Fetch pinned upstream Surge XT and submodules
+        run: |
+          git init "$RUNNER_TEMP/surge"
+          git -C "$RUNNER_TEMP/surge" remote add origin https://github.com/surge-synthesizer/surge.git
+          git -C "$RUNNER_TEMP/surge" fetch --depth 1 origin 5bc43b6a4abaa4d132c71df3b7ea89b80777a14b
+          git -C "$RUNNER_TEMP/surge" checkout --detach FETCH_HEAD
+          git -C "$RUNNER_TEMP/surge" submodule update --init --recursive --depth 1
+      - name: Build actual Python binding using official package recipe
+        env:
+          CMAKE_BUILD_PARALLEL_LEVEL: '2'
+        run: |
+          python -m pip install numpy
+          python -m pip install "$RUNNER_TEMP/surge/src/surge-python"
+          sudo mkdir -p /usr/share/surge-xt
+          sudo cp -a "$RUNNER_TEMP/surge/resources/data/." /usr/share/surge-xt/
+          python -c "import surgepy; print(surgepy.getVersion()); print(surgepy.createSurge(48000).getFactoryDataPath())"
+      - name: Render curated factory presets with Surge XT
+        run: |
+          set -euo pipefail
+          patches="$RUNNER_TEMP/surge/resources/data/patches_factory"
+          python native-psy.py bank --patch "$patches/Basses/Attacky.fxp" --notes 36,41,48 --out surge-bank/attack-bass
+          python native-psy.py bank --patch "$patches/Leads/Squelch.fxp" --notes 48,60,72 --out surge-bank/squelch-lead
+          python native-psy.py bank --patch "$patches/Pads/Harmonic Sweep.fxp" --notes 48,60,72 --out surge-bank/harmonic-pad
+          python native-psy.py bank --patch "$patches/FX/Aliens.fxp" --notes 48,60,72 --out surge-bank/alien-fx
+          test "$(find surge-bank -name '*.wav' | wc -l)" -eq 12
+          printf 'Surge XT source: 5bc43b6a4abaa4d132c71df3b7ea89b80777a14b\nFactory preset rendered audio; no plugin or preset files bundled.\nhttps://surge-synth-team.org/surge-xt/faq/\n' > surge-bank/PROVENANCE.txt
+      - name: Publish compact bank for audition
+        uses: actions/upload-artifact@v4
+        with:
+          name: surge-psy-audition-bank
+          path: surge-bank/
+          if-no-files-found: error
+          retention-days: 1
