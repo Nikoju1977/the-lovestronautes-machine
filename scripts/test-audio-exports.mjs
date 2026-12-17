@@ -105,3 +105,37 @@ assert.ok(hasFrame,'MPEG audio frame sync');
 console.log('✓ MP3 320 kb/s stereo: actual LAME encode + MPEG frame header');
 
 console.log('\nStudio Pro audio encoder tests: OK');
+
+for(const invalid of [
+ {sampleRate:44100,bitRate:320,chunks:[]},
+ {sampleRate:44100,bitRate:320,chunks:[{left:pcmL.buffer,right:new ArrayBuffer(4)}]},
+ {sampleRate:44100,bitRate:128,chunks:[{left:pcmL.buffer,right:pcmR.buffer}]}
+]){
+ encodedResult=null;sandbox.self.onmessage({data:invalid});
+ assert.ok(encodedResult.error,'Malformed input must return a worker error');
+}
+const start=code.indexOf('function studioMp3('),end=code.indexOf('let studioManualUrls',start);
+let instances=[],timers=new Set(),mode='ok';
+class FakeWorker {
+ constructor(){instances.push(this);this.terminated=0;}
+ terminate(){this.terminated++;}
+ postMessage(data,transfer){
+  assert.equal(new Set(transfer).size,transfer.length,'No duplicate transferable buffers');
+  assert.equal(data.chunks[0].left.byteLength,data.chunks[0].right.byteLength);
+  if(mode==='throw')throw Error('DataCloneError');
+  if(mode==='invalid')this.onmessage({data:{buffer:new ArrayBuffer(1)}});
+  else if(mode==='messageerror')this.onmessageerror();
+  else this.onmessage({data:{buffer:new ArrayBuffer(256)}});
+ }
+}
+const mp3Export=vm.runInNewContext(code.slice(start,end)+';studioMp3',{
+ Worker:FakeWorker,Float32Array,ArrayBuffer,Blob,Set,
+ setTimeout:fn=>{timers.add(fn);return fn;},clearTimeout:fn=>timers.delete(fn)
+});
+const shared=new Float32Array(1024);
+assert.equal((await mp3Export([{left:shared,right:shared}],44100)).size,256);
+for(const failure of ['throw','invalid','messageerror']){mode=failure;await assert.rejects(mp3Export([{left:shared,right:shared}],44100));}
+await assert.rejects(mp3Export([{left:shared,right:new Float32Array(1)}],44100),/stéréo/);
+await assert.rejects(mp3Export([{left:shared,right:shared}],96000),/MP3 exige/);
+assert.equal(instances.length,4);assert.ok(instances.every(w=>w.terminated===1));assert.equal(timers.size,0);
+console.log('✓ MP3 stereo validation, deduplicated buffers, malformed responses and worker cleanup');
