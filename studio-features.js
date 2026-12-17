@@ -398,22 +398,33 @@ function studioWav(chunks,sampleRate,bits=16){
 function studioMp3(chunks,sampleRate){
   return new Promise(function(resolve,reject){
     if(typeof Worker==='undefined'){reject(Error('Web Worker MP3 non disponible'));return;}
+    if(![32000,44100,48000].includes(sampleRate)){reject(Error('MP3 exige 32, 44.1 ou 48 kHz'));return;}
+    if(!Array.isArray(chunks)||!chunks.length||chunks.some(c=>!c||!(c.left instanceof Float32Array)||!(c.right instanceof Float32Array)||!c.left.length||c.left.length!==c.right.length)){reject(Error('Blocs PCM stéréo invalides'));return;}
     const encoder=new Worker('./mp3-encoder-worker.js');
-    const timeout=setTimeout(function(){encoder.terminate();reject(Error('MP3 : délai expiré'));},300000);
+    let settled=false,timeout;
+    function finish(error,buffer){
+      if(settled)return;settled=true;clearTimeout(timeout);
+      encoder.terminate();
+      if(error)reject(error);
+      else resolve(new Blob([buffer],{type:'audio/mpeg'}));
+    }
+    timeout=setTimeout(()=>finish(Error('MP3 : délai expiré')),300000);
     encoder.onmessage=function(e){
-      clearTimeout(timeout);encoder.terminate();
-      if(e.data.error)reject(Error(e.data.error));
-      else resolve(new Blob([e.data.buffer],{type:'audio/mpeg'}));
+      if(e.data?.error)finish(Error(e.data.error));
+      else if(!(e.data?.buffer instanceof ArrayBuffer)||e.data.buffer.byteLength<128)finish(Error('Réponse MP3 invalide'));
+      else finish(null,e.data.buffer);
     };
-    encoder.onerror=function(e){clearTimeout(timeout);encoder.terminate();reject(Error('Erreur MP3 : '+e.message));};
-    const transferable=[];
-    const data=chunks.map(function(c){
-      const left=c.left.byteLength===c.left.buffer.byteLength?c.left:c.left.slice();
-      const right=c.right.byteLength===c.right.buffer.byteLength?c.right:c.right.slice();
-      transferable.push(left.buffer,right.buffer);
-      return {left:left.buffer,right:right.buffer};
-    });
-    encoder.postMessage({chunks:data,sampleRate,bitRate:320},transferable);
+    encoder.onerror=e=>finish(Error('Erreur MP3 : '+e.message));
+    encoder.onmessageerror=()=>finish(Error('Réponse MP3 illisible'));
+    try{
+      const transferable=[],seen=new Set();
+      const prepare=c=>{
+        const pcm=c.byteLength===c.buffer.byteLength&&!seen.has(c.buffer)&&c.buffer instanceof ArrayBuffer?c:c.slice();
+        seen.add(pcm.buffer);transferable.push(pcm.buffer);return pcm.buffer;
+      };
+      const data=chunks.map(c=>({left:prepare(c.left),right:prepare(c.right)}));
+      encoder.postMessage({chunks:data,sampleRate,bitRate:320},transferable);
+    }catch(error){finish(error);}
   });
 }
 let studioManualUrls=[];
